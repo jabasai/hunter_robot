@@ -17,6 +17,19 @@
     ros2_control's joint limiter, which runs only with the controller_manager
     parameter enforce_command_limits: true in the controller YAML.
 
+    By default the limiter also holds a position command to the joint's velocity
+    times one control cycle (1 rad/s * 10 ms). Twists that arrive at 50 Hz move
+    the command only every second cycle, so any steering faster than half the
+    limit tripped it: the wheels fell further behind and the log filled with
+    errors. Gazebo already holds the joints to their velocity, so this check is
+    off. For a position joint that takes a velocity command interface with its
+    limits disabled; no controller claims it.
+
+    Without the check, and with the joints' 1 rad/s and the plugin's default
+    position_proportional_gain, the simulated wheels stay within 0.02-0.04 rad
+    rms of a real Hunter's (its steering reaches 1.8 rad/s with 4.3 rad/s2,
+    measured in yard drives on 2026-11-23). A faster servo is less realistic.
+
     sim_controllers_file is the controller YAML that the gz_ros2_control plugin
     loads. The plugin runs inside the Gazebo process, so the path must be
     readable there: in the JABAS deployment Gazebo has its own container and
@@ -38,12 +51,18 @@
         <param name="min">${-max_steer_angle_outer}</param>
         <param name="max">${max_steer_angle_inner}</param>
       </command_interface>
+      <command_interface name="velocity">
+        <limits enable="false"/>  <!-- rate check off, see above -->
+      </command_interface>
       <state_interface name="position"/>
     </joint>
     <joint name="front_right_steering_joint">
       <command_interface name="position">
         <param name="min">${-max_steer_angle_inner}</param>
         <param name="max">${max_steer_angle_outer}</param>
+      </command_interface>
+      <command_interface name="velocity">
+        <limits enable="false"/>  <!-- rate check off, see above -->
       </command_interface>
       <state_interface name="position"/>
     </joint>
